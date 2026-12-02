@@ -1,0 +1,92 @@
+-- Esquema de base de datos MySQL para Plataforma Híbrida de Incidencias (pro-1)
+
+CREATE TABLE IF NOT EXISTS roles (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(40) NOT NULL UNIQUE,
+  description VARCHAR(180) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  phone VARCHAR(30) NULL,
+  role_id INT NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_users_role FOREIGN KEY (role_id) REFERENCES roles(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS zones (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  scope_type ENUM('ESCOLAR', 'COMUNITARIO', 'MIXTO') NOT NULL DEFAULT 'MIXTO',
+  location_detail VARCHAR(200) NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_zones_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS categories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL UNIQUE,
+  description VARCHAR(200) NULL,
+  scope_type ENUM('ESCOLAR', 'COMUNITARIO', 'MIXTO') NOT NULL DEFAULT 'MIXTO',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS priorities (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  level_order INT NOT NULL DEFAULT 1,
+  sla_hours INT NOT NULL DEFAULT 48,
+  color_hex VARCHAR(16) NOT NULL DEFAULT '#3b82f6',
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS incidents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  folio VARCHAR(32) NOT NULL UNIQUE,
+  title VARCHAR(160) NOT NULL,
+  description TEXT NOT NULL,
+  location_reference VARCHAR(200) NULL,
+  status ENUM('PENDIENTE', 'EN_PROCESO', 'RESUELTO', 'CERRADO', 'RECHAZADO') NOT NULL DEFAULT 'PENDIENTE',
+  zone_id INT NOT NULL,
+  category_id INT NOT NULL,
+  priority_id INT NOT NULL,
+  reporter_id INT NOT NULL,
+  assigned_to_id INT NULL,
+  evidence_url VARCHAR(255) NULL,
+  resolution_note TEXT NULL,
+  resolution_evidence_url VARCHAR(255) NULL,
+  resolved_at TIMESTAMP NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_incidents_zone FOREIGN KEY (zone_id) REFERENCES zones(id),
+  CONSTRAINT fk_incidents_category FOREIGN KEY (category_id) REFERENCES categories(id),
+  CONSTRAINT fk_incidents_priority FOREIGN KEY (priority_id) REFERENCES priorities(id),
+  CONSTRAINT fk_incidents_reporter FOREIGN KEY (reporter_id) REFERENCES users(id),
+  CONSTRAINT fk_incidents_assignee FOREIGN KEY (assigned_to_id) REFERENCES users(id),
+  INDEX idx_incidents_status (status),
+  INDEX idx_incidents_reporter (reporter_id),
+  INDEX idx_incidents_assignee (assigned_to_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS incident_comments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  incident_id INT NOT NULL,
+  user_id INT NOT NULL,
+  comment TEXT NOT NULL,
+  status_changed_to VARCHAR(30) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_comments_incident FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE,
+  CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
