@@ -1,0 +1,55 @@
+# ReportaFix (pro-1) — Docker Compose para ambientes test y prod en EC2
+# Cumple Cláusula [4]: ningún contenedor publica puertos al host;
+# el tráfico entra únicamente por el Reverse Proxy (Nginx + HTTPS) en la red compartida.
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pro1-${APP_ENV:-prod}-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      API_PREFIX: ${API_PREFIX:-/pro-1-api}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-pro1_incidencias}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      AUTO_INIT_DB: ${AUTO_INIT_DB:-true}
+    volumes:
+      - uploads_data:/app/uploads
+    expose:
+      - "4001"
+    networks:
+      - proxy_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/pro-1/}
+        VITE_API_URL: ${VITE_API_URL:-/pro-1-api}
+    container_name: pro1-${APP_ENV:-prod}-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    expose:
+      - "80"
+    networks:
+      - proxy_net
+
+volumes:
+  uploads_data:
+    name: pro1_${APP_ENV:-prod}_uploads
+
+networks:
+  proxy_net:
+    external: true
+    name: ${DOCKER_NETWORK:-integradora_net}
