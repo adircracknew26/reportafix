@@ -20,6 +20,7 @@ export async function initializeDatabase() {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     multipleStatements: true,
+    allowPublicKeyRetrieval: true,
   });
 
   try {
