@@ -14,6 +14,7 @@ const dbConfig = {
   queueLimit: 0,
   multipleStatements: true,
   charset: 'utf8mb4',
+  allowPublicKeyRetrieval: true,
 };
 
 export const pool = mysql.createPool(dbConfig);
