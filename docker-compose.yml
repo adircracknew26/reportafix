@@ -1,0 +1,52 @@
+services:
+  pro1-back:
+    image: reportafix-backend-${APP_ENV:-prod}:v1.0
+    container_name: pro1-${APP_ENV:-prod}-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      API_PREFIX: ${API_PREFIX:-/pro-1-api}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-pro1_incidencias}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      AUTO_INIT_DB: ${AUTO_INIT_DB:-true}
+    volumes:
+      - uploads_data:/app/uploads
+    expose:
+      - "4001"
+    networks:
+      - environment_default
+
+  pro1-front:
+    image: reportafix-frontend-${APP_ENV:-prod}:v1.0
+    container_name: pro1-${APP_ENV:-prod}-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/pro-1/}
+        VITE_API_URL: ${VITE_API_URL:-/pro-1-api}
+    restart: unless-stopped
+    depends_on:
+      - pro1-back
+    expose:
+      - "80"
+    networks:
+      - environment_default
+
+volumes:
+  uploads_data:
+    name: pro1_${APP_ENV:-prod}_uploads
+
+networks:
+  environment_default:
+    external: true
