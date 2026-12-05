@@ -1,5 +1,7 @@
-# Etapa 1: Build de React + Vite PWA
-FROM node:22-alpine AS builder
+# =========================
+# Etapa 1: Build (React + Vite PWA)
+# =========================
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
@@ -15,13 +17,16 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Etapa 2: Servidor ligero Nginx (HTTP interno, HTTPS lo maneja el Reverse Proxy del EC2)
-FROM nginx:1.27-alpine
+# =========================
+# Etapa 2: Runtime (Nginx HTTP interno)
+# =========================
+FROM nginx:alpine
 
+# Eliminar archivos por defecto
+RUN rm -rf /usr/share/nginx/html/*
+
+# Copiar configuración SPA/PWA y build compilado
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=build /app/dist /usr/share/nginx/html
 
-# Solo se expone internamente en la red Docker (sin publicar al host)
 EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]

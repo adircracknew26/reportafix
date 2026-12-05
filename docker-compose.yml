@@ -1,13 +1,10 @@
-# ReportaFix (pro-1) — Docker Compose para ambientes test y prod en EC2
-# Cumple Cláusula [4]: ningún contenedor publica puertos al host;
-# el tráfico entra únicamente por el Reverse Proxy (Nginx + HTTPS) en la red compartida.
-
 services:
-  backend:
+  pro1-back:
+    image: reportafix-backend-${APP_ENV:-prod}:v1.0
+    container_name: pro1-${APP_ENV:-prod}-backend
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: pro1-${APP_ENV:-prod}-backend
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -27,29 +24,29 @@ services:
     expose:
       - "4001"
     networks:
-      - proxy_net
+      - environment_default
 
-  frontend:
+  pro1-front:
+    image: reportafix-frontend-${APP_ENV:-prod}:v1.0
+    container_name: pro1-${APP_ENV:-prod}-frontend
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
         VITE_BASE_PATH: ${VITE_BASE_PATH:-/pro-1/}
         VITE_API_URL: ${VITE_API_URL:-/pro-1-api}
-    container_name: pro1-${APP_ENV:-prod}-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      - pro1-back
     expose:
       - "80"
     networks:
-      - proxy_net
+      - environment_default
 
 volumes:
   uploads_data:
     name: pro1_${APP_ENV:-prod}_uploads
 
 networks:
-  proxy_net:
+  environment_default:
     external: true
-    name: ${DOCKER_NETWORK:-integradora_net}
