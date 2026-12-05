@@ -8,7 +8,10 @@ export default defineConfig(({ mode }) => {
   const rawBase = env.VITE_BASE_PATH || '/pro-1/';
   const basePath = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
   const apiPrefix = env.VITE_API_URL || '/pro-1-api';
-  const apiRegex = new RegExp(`^${apiPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  const escapedApi = apiPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const apiRegex = new RegExp(`^${escapedApi}`);
+  const catalogsRegex = new RegExp(`^${escapedApi}/catalogs`);
+  const incidentsRegex = new RegExp(`^${escapedApi}/incidents`);
 
   return {
     base: basePath,
@@ -54,7 +57,7 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [apiRegex],
           runtimeCaching: [
             {
-              urlPattern: ({ url }) => url.pathname.startsWith(`${apiPrefix}/catalogs`),
+              urlPattern: catalogsRegex,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'api-catalogs-cache',
@@ -62,7 +65,7 @@ export default defineConfig(({ mode }) => {
               },
             },
             {
-              urlPattern: ({ url }) => url.pathname.startsWith(`${apiPrefix}/incidents`),
+              urlPattern: incidentsRegex,
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'api-incidents-cache',
