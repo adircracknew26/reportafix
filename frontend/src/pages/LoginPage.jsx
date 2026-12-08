@@ -148,7 +148,7 @@ export default function LoginPage() {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">ReportaFix</h1>
+            <h1 className="text-xl font-bold text-slate-900">SKELEERR</h1>
             <p className="text-xs text-slate-500">Gestión de Incidencias Escolares y Comunitarias</p>
           </div>
         </div>
