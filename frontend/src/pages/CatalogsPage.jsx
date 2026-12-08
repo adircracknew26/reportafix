@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { MapPin, Tags, Flame, Users, Plus, Pencil, Power } from 'lucide-react';
+import { MapPin, Tags, Flame, Users, Plus, Pencil, Power, Eye, EyeOff } from 'lucide-react';
 import { api } from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { ScopeBadge } from '../components/StatusBadge';
 
 const TABS = [
@@ -11,6 +12,7 @@ const TABS = [
 ];
 
 export default function CatalogsPage() {
+  const { user: currentUser } = useAuth();
   const [tab, setTab] = useState('zones');
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,6 +20,9 @@ export default function CatalogsPage() {
 
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({});
+  const [showUserPassword, setShowUserPassword] = useState(false);
+
+  const isEditingSelf = tab === 'users' && editingId === currentUser?.id;
 
   async function loadTab(currentTab) {
     setLoading(true);
@@ -344,32 +349,55 @@ export default function CatalogsPage() {
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    placeholder="Contraseña (mín. 8 caracteres)"
-                    value={form.password || ''}
-                    onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showUserPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      placeholder="Contraseña (mín. 8 caracteres)"
+                      value={form.password || ''}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                      className="w-full px-3 py-2 pr-9 rounded-xl border border-slate-300 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowUserPassword((prev) => !prev)}
+                      aria-label={showUserPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showUserPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </>
               )}
               <input
-                placeholder="Teléfono (opcional)"
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="Teléfono (10 dígitos, opcional)"
                 value={form.phone || ''}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })
+                }
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
-              <select
-                value={form.role || 'TECNICO'}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-              >
-                <option value="SUPERADMIN">SuperAdmin</option>
-                <option value="TECNICO">Técnico</option>
-                <option value="REPORTANTE">Reportante</option>
-              </select>
+              <div>
+                <select
+                  value={form.role || 'TECNICO'}
+                  disabled={isEditingSelf}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                >
+                  <option value="SUPERADMIN">SuperAdmin</option>
+                  <option value="TECNICO">Técnico</option>
+                  <option value="REPORTANTE">Reportante</option>
+                </select>
+                {isEditingSelf && (
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    No puedes modificar tus propios permisos de SuperAdmin.
+                  </p>
+                )}
+              </div>
             </>
           )}
 
@@ -413,6 +441,11 @@ export default function CatalogsPage() {
                           {item.role}
                         </span>
                       )}
+                      {tab === 'users' && item.id === currentUser?.id && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-900 text-white">
+                          Tú
+                        </span>
+                      )}
                       {!item.is_active && (
                         <span className="px-2 py-0.5 rounded-full text-[11px] bg-slate-100 text-slate-500">
                           Inactivo
@@ -437,11 +470,20 @@ export default function CatalogsPage() {
                     </button>
                     <button
                       onClick={() => handleToggleActive(item)}
-                      title={item.is_active ? 'Desactivar' : 'Activar'}
-                      className={`p-2 rounded-lg cursor-pointer ${
-                        item.is_active
-                          ? 'text-slate-500 hover:text-red-600 hover:bg-red-50'
-                          : 'text-emerald-600 hover:bg-emerald-50'
+                      disabled={tab === 'users' && item.id === currentUser?.id}
+                      title={
+                        tab === 'users' && item.id === currentUser?.id
+                          ? 'No puedes desactivar tu propia cuenta'
+                          : item.is_active
+                            ? 'Desactivar'
+                            : 'Activar'
+                      }
+                      className={`p-2 rounded-lg ${
+                        tab === 'users' && item.id === currentUser?.id
+                          ? 'text-slate-300 cursor-not-allowed'
+                          : item.is_active
+                            ? 'text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer'
+                            : 'text-emerald-600 hover:bg-emerald-50 cursor-pointer'
                       }`}
                     >
                       <Power className="w-4 h-4" />

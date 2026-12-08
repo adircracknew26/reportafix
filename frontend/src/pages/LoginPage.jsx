@@ -1,8 +1,56 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldCheck, WifiOff, Loader2 } from 'lucide-react';
+import {
+  ShieldCheck,
+  WifiOff,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Circle,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNetworkAndPWA } from '../hooks/useNetworkAndPWA';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function getPasswordChecks(password) {
+  return [
+    { id: 'len', label: 'Mínimo 8 caracteres', ok: password.length >= 8 },
+    { id: 'upper', label: 'Al menos una letra mayúscula (A-Z)', ok: /[A-Z]/.test(password) },
+    { id: 'num', label: 'Al menos un número (0-9)', ok: /[0-9]/.test(password) },
+  ];
+}
+
+function validateFields(mode, form) {
+  const errors = {};
+
+  if (mode === 'register') {
+    const name = form.full_name.trim();
+    if (!name) errors.full_name = 'Ingresa tu nombre completo';
+    else if (name.length < 3) errors.full_name = 'Debe tener al menos 3 caracteres';
+
+    if (form.phone && form.phone.length !== 10) {
+      errors.phone = 'El teléfono debe tener exactamente 10 dígitos';
+    }
+  }
+
+  const email = form.email.trim();
+  if (!email) errors.email = 'Ingresa tu correo electrónico';
+  else if (!EMAIL_REGEX.test(email)) errors.email = 'Ingresa un correo electrónico válido';
+
+  if (!form.password) {
+    errors.password = 'Ingresa tu contraseña';
+  } else if (mode === 'register') {
+    const failed = getPasswordChecks(form.password).filter((c) => !c.ok);
+    if (failed.length > 0) {
+      errors.password = 'La contraseña aún no cumple todos los requisitos';
+    }
+  }
+
+  return errors;
+}
 
 export default function LoginPage() {
   const { login, register } = useAuth();
@@ -11,28 +59,75 @@ export default function LoginPage() {
 
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({ full_name: '', email: '', password: '', phone: '' });
-  const [error, setError] = useState('');
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const fieldErrors = validateFields(mode, form);
+  const passwordChecks = getPasswordChecks(form.password);
+
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setServerError('');
+    setTouched({});
+    setSubmitted(false);
+  }
+
+  function handleChange(field, value) {
+    setServerError('');
+    if (field === 'phone') {
+      // Solo dígitos y máximo 10 caracteres
+      const digitsOnly = value.replace(/\D/g, '').slice(0, 10);
+      setForm((prev) => ({ ...prev, phone: digitsOnly }));
+      setTouched((prev) => ({ ...prev, phone: true }));
+      return;
+    }
+    setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function markTouched(field) {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  }
+
+  function showError(field) {
+    return (touched[field] || submitted) && fieldErrors[field];
+  }
+
+  function inputClass(field) {
+    const hasErr = Boolean(showError(field));
+    return `w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 transition-colors ${
+      hasErr
+        ? 'border-red-400 bg-red-50/40 focus:ring-red-400'
+        : 'border-slate-300 focus:ring-blue-500'
+    }`;
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setError('');
-    setSubmitting(true);
+    setSubmitted(true);
+    setServerError('');
 
+    if (Object.keys(fieldErrors).length > 0) {
+      return;
+    }
+
+    setSubmitting(true);
     try {
       if (mode === 'login') {
-        await login(form.email, form.password);
+        await login(form.email.trim(), form.password);
       } else {
         await register({
-          full_name: form.full_name,
-          email: form.email,
+          full_name: form.full_name.trim(),
+          email: form.email.trim(),
           password: form.password,
           phone: form.phone || null,
         });
       }
       navigate('/');
     } catch (err) {
-      setError(err.message || 'No se pudo completar la operación');
+      setServerError(err.message || 'No se pudo completar la operación');
     } finally {
       setSubmitting(false);
     }
@@ -61,10 +156,7 @@ export default function LoginPage() {
         <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-6">
           <button
             type="button"
-            onClick={() => {
-              setMode('login');
-              setError('');
-            }}
+            onClick={() => switchMode('login')}
             className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
               mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
@@ -73,10 +165,7 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode('register');
-              setError('');
-            }}
+            onClick={() => switchMode('register')}
             className={`py-2 text-sm font-semibold rounded-lg transition-colors cursor-pointer ${
               mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
@@ -85,67 +174,139 @@ export default function LoginPage() {
           </button>
         </div>
 
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
-            {error}
+        {serverError && (
+          <div
+            role="alert"
+            className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium"
+          >
+            {serverError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {mode === 'register' && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre completo</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nombre completo
+                </label>
                 <input
                   type="text"
-                  required
-                  minLength={3}
                   value={form.full_name}
-                  onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  onChange={(e) => handleChange('full_name', e.target.value)}
+                  onBlur={() => markTouched('full_name')}
                   placeholder="Ej. María González"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className={inputClass('full_name')}
                 />
+                {showError('full_name') && (
+                  <p className="text-xs text-red-600 mt-1">{fieldErrors.full_name}</p>
+                )}
               </div>
+
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Teléfono (opcional)</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Teléfono (opcional)
+                  </label>
+                  {form.phone.length > 0 && (
+                    <span
+                      className={`text-[11px] font-medium ${
+                        form.phone.length === 10 ? 'text-emerald-600' : 'text-slate-500'
+                      }`}
+                    >
+                      {form.phone.length}/10 dígitos
+                    </span>
+                  )}
+                </div>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="Ej. 555-123-4567"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  onChange={(e) => handleChange('phone', e.target.value)}
+                  onBlur={() => markTouched('phone')}
+                  placeholder="10 dígitos (ej. 7771234567)"
+                  className={inputClass('phone')}
                 />
+                {showError('phone') && (
+                  <p className="text-xs text-red-600 mt-1">{fieldErrors.phone}</p>
+                )}
               </div>
             </>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Correo electrónico</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Correo electrónico
+            </label>
             <input
               type="email"
-              required
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onChange={(e) => handleChange('email', e.target.value)}
+              onBlur={() => markTouched('email')}
               placeholder="correo@ejemplo.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className={inputClass('email')}
             />
+            {showError('email') && (
+              <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>
+            )}
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Contraseña</label>
-            <input
-              type="password"
-              required
-              minLength={mode === 'register' ? 8 : 1}
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={form.password}
+                onChange={(e) => {
+                  handleChange('password', e.target.value);
+                  if (!touched.password) markTouched('password');
+                }}
+                onBlur={() => markTouched('password')}
+                placeholder="••••••••"
+                className={`${inputClass('password')} pr-10`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+
+            {mode === 'login' && showError('password') && (
+              <p className="text-xs text-red-600 mt-1">{fieldErrors.password}</p>
+            )}
+
             {mode === 'register' && (
-              <p className="text-[11px] text-slate-500 mt-1">
-                Mínimo 8 caracteres, al menos una mayúscula y un número.
-              </p>
+              <ul className="mt-2 space-y-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+                {passwordChecks.map((rule) => {
+                  const active = form.password.length > 0 || submitted;
+                  return (
+                    <li
+                      key={rule.id}
+                      className={`flex items-center gap-2 text-xs transition-colors ${
+                        rule.ok
+                          ? 'text-emerald-700 font-medium'
+                          : active
+                            ? 'text-red-600'
+                            : 'text-slate-500'
+                      }`}
+                    >
+                      {rule.ok ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      ) : active ? (
+                        <XCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      )}
+                      <span>{rule.label}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
 
