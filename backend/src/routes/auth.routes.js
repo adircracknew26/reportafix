@@ -16,7 +16,13 @@ const registerSchema = z.object({
     .max(72)
     .regex(/[A-Z]/, 'Debe incluir al menos una letra mayúscula')
     .regex(/[0-9]/, 'Debe incluir al menos un número'),
-  phone: z.string().trim().max(30).optional().nullable(),
+  phone: z
+    .string()
+    .trim()
+    .transform((v) => (v === '' ? null : v))
+    .refine((v) => v === null || /^\d{10}$/.test(v), 'El teléfono debe tener exactamente 10 dígitos numéricos')
+    .optional()
+    .nullable(),
 });
 
 const loginSchema = z.object({
